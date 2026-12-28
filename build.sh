@@ -29,6 +29,8 @@ if [ ! -d "$src/.git" ]; then
 fi
 
 rustup target add "$target"
+# As rust-skia's own macOS binaries: without it, the objects need the macOS of the build machine.
+case "$target" in *-apple-darwin) export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-11.0} ;; esac
 staging="$work/staging-$target"
 rm -rf "$staging"
 mkdir -p "$staging"

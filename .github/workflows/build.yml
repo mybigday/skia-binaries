@@ -30,14 +30,14 @@ jobs:
         env:
           WANT: ${{ inputs.targets }}
         run: |
-          # Our own Apple silicon machines for arm64 macOS (GitHub's macOS minutes cost ten times
-          # Linux's); GitHub's Intel one for x64.
+          # Both macOS targets on Apple silicon (x64 is cross-built). GitHub's macOS minutes cost
+          # ten times Linux's: README.md says how to build them on a Mac of our own instead.
           all='[
             {"target": "x86_64-unknown-linux-gnu", "runner": "ubuntu-22.04"},
             {"target": "aarch64-unknown-linux-gnu", "runner": "ubuntu-22.04-arm"},
             {"target": "x86_64-pc-windows-msvc", "runner": "windows-2025"},
-            {"target": "aarch64-apple-darwin", "runner": ["self-hosted", "macOS", "ARM64", "DEV", "CI"]},
-            {"target": "x86_64-apple-darwin", "runner": "macos-15-intel"}
+            {"target": "aarch64-apple-darwin", "runner": "macos-15"},
+            {"target": "x86_64-apple-darwin", "runner": "macos-15"}
           ]'
           echo "matrix=$(jq -c --arg want "$WANT" '
             ($want | split(",") | map(select(. != ""))) as $w
@@ -81,7 +81,6 @@ jobs:
       - name: Build (macOS)
         if: runner.os == 'macOS'
         run: |
-          # The self-hosted machines are shared: install nothing system-wide.
           command -v ninja >/dev/null || brew install ninja
           WORK_DIR="$RUNNER_TEMP/skia-work" ./build.sh "${{ inputs.tag }}" "${{ matrix.target }}" out
 

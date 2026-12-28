@@ -20,7 +20,14 @@ prebuilt archive, `skia-bindings` builds Skia from source: about 40 minutes on a
 
 The archives have rust-skia's own format and names:
 `skia-binaries-<hash>-<target>-<features>.tar.gz`. `<hash>` is the commit of the rust-skia tag.
-`skia-bindings` computes the same name, so it takes the archive through `SKIA_BINARIES_URL`:
+`skia-bindings` computes the same name, so it takes the archive through `SKIA_BINARIES_URL`.
+The releases are public, so the URL needs no token:
+
+```sh
+SKIA_BINARIES_URL='https://github.com/mybigday/skia-binaries/releases/download/{tag}/skia-binaries-{key}.tar.gz' cargo build --release
+```
+
+Or with a local copy:
 
 ```sh
 gh release download 0.159.0 -R mybigday/skia-binaries -p '*-x86_64-pc-windows-msvc-*' -D skia
@@ -42,10 +49,13 @@ prints `DOWNLOAD AND INSTALL FAILED` and builds Skia from source.
 | Target | Runner |
 |---|---|
 | `x86_64-unknown-linux-gnu` | `ubuntu-22.04`, in `Dockerfile.linux` |
-| `aarch64-unknown-linux-gnu` | `ubuntu-22.04-arm`, in `Dockerfile.linux` |
+| `aarch64-unknown-linux-gnu` | `ubuntu-22.04-arm`, in `Dockerfile.linux` (on an x64 host, the image cross-builds it) |
 | `x86_64-pc-windows-msvc` | `windows-2025` |
-| `aarch64-apple-darwin` | our own Apple silicon machines |
-| `x86_64-apple-darwin` | `macos-15-intel` |
+| `aarch64-apple-darwin` | `macos-15` |
+| `x86_64-apple-darwin` | `macos-15` (cross-built on Apple silicon) |
+
+GitHub's macOS minutes cost ten times Linux's. `./build.sh` on any Apple silicon Mac builds both
+macOS targets too; upload them with `gh release upload <tag> out/*.tar.gz --clobber`.
 
 ## License
 
