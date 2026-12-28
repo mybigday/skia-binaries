@@ -1,0 +1,1 @@
+binary-cache,embed-icudtl,jpeg,gl,textlayout,skottie,svg

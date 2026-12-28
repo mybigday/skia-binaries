@@ -1,0 +1,98 @@
+name: Build Skia binaries
+
+# Builds the archives for one rust-skia release and uploads them to the GitHub release of the same
+# tag in this repository. Run it by hand when BRICKS moves to a new skia-safe version.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: rust-skia tag (the skia-bindings version), for example 0.159.0
+        required: true
+      targets:
+        description: Comma-separated targets to build (empty = all)
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag }}
+
+jobs:
+  # The matrix, filtered by the targets input (a job's `if` cannot read `matrix`).
+  targets:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.pick.outputs.matrix }}
+    steps:
+      - id: pick
+        env:
+          WANT: ${{ inputs.targets }}
+        run: |
+          # Our own Apple silicon machines for arm64 macOS (GitHub's macOS minutes cost ten times
+          # Linux's); GitHub's Intel one for x64.
+          all='[
+            {"target": "x86_64-unknown-linux-gnu", "runner": "ubuntu-22.04"},
+            {"target": "aarch64-unknown-linux-gnu", "runner": "ubuntu-22.04-arm"},
+            {"target": "x86_64-pc-windows-msvc", "runner": "windows-2025"},
+            {"target": "aarch64-apple-darwin", "runner": ["self-hosted", "macOS", "ARM64", "DEV", "CI"]},
+            {"target": "x86_64-apple-darwin", "runner": "macos-15-intel"}
+          ]'
+          echo "matrix=$(jq -c --arg want "$WANT" '
+            ($want | split(",") | map(select(. != ""))) as $w
+            | map(select(($w | length) == 0 or (.target as $t | $w | index($t))))
+          ' <<< "$all")" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: targets
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      # Linux builds in its image, which has its own Rust.
+      - if: runner.os != 'Linux'
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build (Linux, in the build image)
+        if: runner.os == 'Linux'
+        run: |
+          docker build -t skia-build -f Dockerfile.linux .
+          mkdir -p out
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/out:/out" -e WORK_DIR=/work skia-build \
+            bash -c 'cp -r /src /build && /build/build.sh "$0" "$1" /out && chown -R "$2" /out' \
+            "${{ inputs.tag }}" "${{ matrix.target }}" "$(id -u):$(id -g)"
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          # clang-cl must be as new as the runner's MSVC STL wants.
+          choco upgrade -y --no-progress llvm
+          # A short drive for the work tree: Skia's build passes MAX_PATH otherwise.
+          mkdir -p /c/sk
+          cmd //c "subst S: C:\\sk"
+          WORK_DIR=/s/w ./build.sh "${{ inputs.tag }}" "${{ matrix.target }}" out
+
+      - name: Build (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          # The self-hosted machines are shared: install nothing system-wide.
+          command -v ninja >/dev/null || brew install ninja
+          WORK_DIR="$RUNNER_TEMP/skia-work" ./build.sh "${{ inputs.tag }}" "${{ matrix.target }}" out
+
+      - name: Upload to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --title "rust-skia $TAG" \
+              --notes "Skia binaries for skia-bindings $TAG. Features: $(cat features.txt)" ||
+            gh release view "$TAG" >/dev/null
+          gh release upload "$TAG" out/skia-binaries-*.tar.gz --clobber

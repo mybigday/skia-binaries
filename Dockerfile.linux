@@ -1,0 +1,10 @@
+# Linux build image: Ubuntu 22.04 (the oldest system BRICKS supports, so the glibc floor is
+# right) with clang 18 for Skia's C++20.
+FROM ubuntu:22.04
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      build-essential ca-certificates curl git gnupg lsb-release python3 ninja-build pkg-config \
+      software-properties-common wget libfontconfig1-dev libgl1-mesa-dev \
+ && wget -qO /tmp/llvm.sh https://apt.llvm.org/llvm.sh && bash /tmp/llvm.sh 18 \
+ && rm -rf /var/lib/apt/lists/* /tmp/llvm.sh
+ENV CC=clang-18 CXX=clang++-18 CLANGCC=clang-18 CLANGCXX=clang++-18 LIBCLANG_PATH=/usr/lib/llvm-18/lib PATH=/root/.cargo/bin:$PATH
+RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
