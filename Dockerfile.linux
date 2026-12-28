@@ -8,3 +8,18 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
  && rm -rf /var/lib/apt/lists/* /tmp/llvm.sh
 ENV CC=clang-18 CXX=clang++-18 CLANGCC=clang-18 CLANGCXX=clang++-18 LIBCLANG_PATH=/usr/lib/llvm-18/lib PATH=/root/.cargo/bin:$PATH
 RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+# On an x64 host, also the aarch64 cross toolchain (as rust-skia's own Linux image): its build of
+# aarch64-unknown-linux-gnu runs on x64. An arm64 host builds natively.
+RUN if [ "$(dpkg --print-architecture)" = amd64 ]; then \
+      dpkg --add-architecture arm64 \
+      && sed -i 's|^deb http|deb [arch=amd64] http|' /etc/apt/sources.list \
+      && for s in jammy jammy-updates jammy-security; do \
+           echo "deb [arch=arm64] http://ports.ubuntu.com/ubuntu-ports $s main universe" >> /etc/apt/sources.list; \
+         done \
+      && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+           gcc-11-aarch64-linux-gnu g++-11-aarch64-linux-gnu libstdc++-11-dev:arm64 libgcc-11-dev:arm64 \
+      && ln -s aarch64-linux-gnu-gcc-11 /usr/bin/aarch64-linux-gnu-gcc \
+      && ln -s aarch64-linux-gnu-g++-11 /usr/bin/aarch64-linux-gnu-g++ \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
+ENV CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc
