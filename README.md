@@ -51,6 +51,7 @@ prints `DOWNLOAD AND INSTALL FAILED` and builds Skia from source.
 | `x86_64-unknown-linux-gnu` | `ubuntu-22.04`, in `Dockerfile.linux` |
 | `aarch64-unknown-linux-gnu` | `ubuntu-22.04-arm`, in `Dockerfile.linux` (on an x64 host, the image cross-builds it) |
 | `x86_64-pc-windows-msvc` | `windows-2025` |
+| `aarch64-pc-windows-msvc` | `windows-11-arm` |
 | `aarch64-apple-darwin` | `macos-15` |
 | `x86_64-apple-darwin` | `macos-15` (cross-built on Apple silicon) |
 
